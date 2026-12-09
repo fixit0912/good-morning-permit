@@ -6,6 +6,8 @@ A ridiculous public-office workflow for saying **good morning**. It requests a p
 
 Node.js 22 or newer. In one terminal run the official Inngest Dev Server using `npx inngest-cli dev -u http://localhost:3000/api/inngest`. In another, use `npm ci` (or `npm install` if the lockfile is not present), then `npm run dev`. Open http://localhost:3000. The two A/B candidates are deterministic templates; no model key or billing starts. The local run displays our rubric; Inngest Cloud scoring is only invoked when configured as cloud. Run `npm test` for the deterministic rubric tests.
 
+On a fresh local instance, run `node scripts/smoke.mjs` for a real Dev Server check of approval and issuance, withdrawal during cooling, and rejection. It creates three synthetic cases and refuses non-loopback targets.
+
 ## The twelve primitives
 
 | Primitive | Intentional behavior |
@@ -28,6 +30,8 @@ The concurrency and priority configuration is separated from the audit batch bec
 ## Deployment checklist
 
 Deploy to a single Node instance with persistent local storage for SQLite, set `PERMIT_DB` to the disk path, configure `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` as secrets, and sync the official `/api/inngest` endpoint. Do not expose the Inngest Dev Server. Use only synthetic input; no forms for private data, no email side effects, no paid model fallback. Public demo starts cap at 60 per rolling 24 hours, on a single shared instance. The demo's opaque case ID is a capability; don't put private data into it. Read both deployed page and a full approval/withdrawal case before submitting. Check priority behavior separately under contention and inspect native cloud score receipt.
+
+`render.yaml` is a separate, opt-in Free web-service profile for a short-lived demo. On that profile, the SQLite journal and local request cap reset when the instance restarts; use only a dedicated Inngest Free workspace with a hard execution cap and no paid overage. Keep the browser demo and workspaces isolated from existing applications.
 
 Prototype as of Dec 9: no public demo or contest submission. Native Cloud scores and prize eligibility are not verified. AI assistance was used for this prototype.
 
