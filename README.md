@@ -1,0 +1,32 @@
+# Good Morning Permit
+
+A ridiculous public-office workflow for saying **good morning**. It requests a permit, sends the same draft to three fictional desks, waits for a visitor's explicit approval, and issues a greeting unless you withdraw it during the cooling-off window. The journal shows what actually ran; it is not a CSS replay.
+
+## Run locally
+
+Node.js 22 or newer. In one terminal run the official Inngest Dev Server using `npx inngest-cli dev -u http://localhost:3000/api/inngest`. In another, use `npm ci` (or `npm install` if the lockfile is not present), then `npm run dev`. Open http://localhost:3000. The two A/B candidates are deterministic templates; no model key or billing starts. The local run displays our rubric; Inngest Cloud scoring is only invoked when configured as cloud. Run `npm test` for the deterministic rubric tests.
+
+## The twelve primitives
+
+| Primitive | Intentional behavior |
+| --- | --- |
+| Durable steps | Checkpoint intake and the issue operation |
+| Fail fast | Unknown styles or missing permits are nonretryable |
+| Invoke | Invoke a desk function and wait for its result |
+| Wait for event | Human approval or rejection, with durable decision fallback |
+| Sleep & cancel | Six-second cooling period with withdrawal; canceled application can never issue |
+| Concurrency keys | One executing step per permit; desks use a separate limit |
+| Throttling | Limit desk workload to six starts per minute |
+| Debounce | Three synthetic preview changes collapse to the latest |
+| Fan-out | Clock, sun, and manners inspections run as separate invocations |
+| Priority | Clock inspection receives higher queue priority |
+| Batching | Three audit events aggregate into one journal entry |
+| Agent Evals | Native template A/B with a fixed rubric; Cloud scores once when Cloud credentials are configured |
+
+The concurrency and priority configuration is separated from the audit batch because Inngest does not combine priority with batching on a single function.
+
+## Deployment checklist
+
+Deploy to a single Node instance with persistent local storage for SQLite, set `PERMIT_DB` to the disk path, configure `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` as secrets, and sync the official `/api/inngest` endpoint. Do not expose the Inngest Dev Server. Use only synthetic input; no forms for private data, no email side effects, no paid model fallback. Public demo starts cap at 60 per rolling 24 hours, on a single shared instance. The demo's opaque case ID is a capability; don't put private data into it. Read both deployed page and a full approval/withdrawal case before submitting. Check priority behavior separately under contention and inspect native cloud score receipt.
+
+Prototype as of Dec 9: public deployment, contest submission, Cloud SDK behavior and prize eligibility are not yet verified. AI assistance was used for this prototype.
