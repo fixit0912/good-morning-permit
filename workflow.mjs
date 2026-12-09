@@ -10,8 +10,10 @@ export const createWorkflows = (db) => {
     await step.run("record-inspection",()=>db.log(event.data.id,"desk: "+event.data.desk,ok?"passed":"rejected"));
     return {ok};
   });
-  const printQueue = client.createFunction({id:"print-queue",triggers:{event:"morning/print.requested"},throttle:{limit:6,period:"1m"},priority:{run:"event.data.priority"}}, async ({event,step}) => {
-    await step.run("spool",()=>db.log(event.data.id,"print queue","priority "+event.data.priority));
+  // Use integer literals in CEL; JSON numbers read directly from event data can be doubles.
+  const printQueue = client.createFunction({id:"print-queue",triggers:{event:"morning/print.requested"},throttle:{limit:6,period:"1m"},priority:{run:"event.data.queueClass == 'ceremonial' ? 180 : 0"}}, async ({event,step}) => {
+    const priority=event.data.queueClass==="ceremonial"?180:0;
+    await step.run("spool",()=>db.log(event.data.id,"print queue","priority "+priority));
   });
   const audits = client.createFunction({id:"archive-audits",triggers:{event:"morning/audit.requested"},batchEvents:{maxSize:3,timeout:"5s",key:"event.data.id"}},async ({events,step}) => {
     const id=events[0].data.id;
@@ -39,7 +41,7 @@ export const createWorkflows = (db) => {
     });
     const score=passes(result);
     const issued=await step.run("issue-once",()=>db.issue(id,result,score,variant));
-    if(issued) await step.sendEvent("spool-print",{id:id+":print",name:"morning/print.requested",data:{id,priority:style==="ceremony"?180:0}});
+    if(issued) await step.sendEvent("spool-print",{id:id+":print",name:"morning/print.requested",data:{id,queueClass:style==="ceremony"?"ceremonial":"ordinary"}});
     if(issued) await step.sendEvent("audits",["clock","sun","manners"].map(desk=>({id:id+":"+desk,name:"morning/audit.requested",data:{id,desk}})));
     if(process.env.INNGEST_DEV !== "1" && process.env.INNGEST_SIGNING_KEY && issued) await inngestScore({name:"instant-and-short",value:score,experiment:experimentRef});
     return {issued,variant,score};

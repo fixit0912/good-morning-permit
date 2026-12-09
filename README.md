@@ -19,7 +19,7 @@ On a fresh local instance, run `node scripts/smoke.mjs` for a real Dev Server ch
 | Sleep & cancel | Six-second cooling period with withdrawal; canceled application can never issue |
 | Concurrency keys | One executing parent step per permit, independent of the three desk runs |
 | Throttling | Limit print-queue workload to six starts per minute |
-| Debounce | Three synthetic preview changes collapse to the latest |
+| Debounce | Three synthetic preview changes collapse to the last received by the debounce window |
 | Fan-out | Clock, sun, and manners inspections run as separate invocations |
 | Priority | Ceremonial permits receive higher priority in the print queue |
 | Batching | Three audit events aggregate into one journal entry |
@@ -39,4 +39,6 @@ Prototype as of Dec 9: no public demo or contest submission. Native Cloud scores
 ### Verified in the development environment
 - The page and Inngest serve handler respond; three deterministic scoring tests pass.
 - With Dev Server v1.53.0 and SDK v4.8.0, three synthetic cases verified local approval and issuance, cancellation during cooling without a greeting, and rejection. Each case completed all three desk invocations. The issued case recorded the preview, print queue, and one batch of three audit entries.
+- A synthetic invalid internal event produced a nonretryable failure on its first attempt. Three staggered preview events produced one actual run with the third payload. Import order of simultaneous events is not assumed.
+- In a pinned local A/B (eight ordinary print jobs followed one second later by a ceremonial job), direct numeric-field priority left the ceremonial job ninth; an integer-literal priority expression put it seventh, ahead of two older queued jobs. Already running work was not preempted. The live demo still needs the separate Cloud check.
 - Inngest callbacks use a separate 4 MB JSON limit. The public permit endpoint retains its 2 KB limit and correctly returns HTTP 413 for oversized input. The local rubric is not proof of a score recorded in Inngest Cloud.
