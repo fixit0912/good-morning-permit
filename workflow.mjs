@@ -1,20 +1,23 @@
-import { Inngest, NonRetriableError, experiment } from "inngest";
+import { Inngest, NonRetriableError, experiment, invoke } from "inngest";
 import { compose, passes, styles } from "./policy.mjs";
 export const client = new Inngest({id:"good-morning-permit"});
 export const createWorkflows = (db) => {
   const preview = client.createFunction({id:"preview", triggers:{event:"morning/preview.changed"}, debounce:{period:"2s",key:"event.data.id"}}, async ({event,step}) => {
     await step.run("keep-only-last-preview",()=>db.log(event.data.id,"preview coalesced",event.data.style));
   });
-  const inspection = client.createFunction({id:"inspect", triggers:{event:"morning/inspect.requested"}, concurrency:{limit:1}, throttle:{limit:6,period:"1m"}, priority:{run:"event.data.priority"}}, async ({event,step}) => {
+  const inspection = client.createFunction({id:"inspect", triggers:[invoke()]}, async ({event,step}) => {
     const ok = event.data.desk !== "snooze";
     await step.run("record-inspection",()=>db.log(event.data.id,"desk: "+event.data.desk,ok?"passed":"rejected"));
     return {ok};
+  });
+  const printQueue = client.createFunction({id:"print-queue",triggers:{event:"morning/print.requested"},throttle:{limit:6,period:"1m"},priority:{run:"event.data.priority"}}, async ({event,step}) => {
+    await step.run("spool",()=>db.log(event.data.id,"print queue","priority "+event.data.priority));
   });
   const audits = client.createFunction({id:"archive-audits",triggers:{event:"morning/audit.requested"},batchEvents:{maxSize:3,timeout:"5s",key:"event.data.id"}},async ({events,step}) => {
     const id=events[0].data.id;
     await step.run("write-one-audit-batch",()=>db.log(id,"audit batch",String(events.length)+" records in one write"));
   });
-  const permit = client.createFunction({id:"issue-permit",triggers:{event:"morning/requested"},concurrency:{limit:1,key:"event.data.id"},cancelOn:[{event:"morning/canceled",match:"data.id"}]},async ({event,step,group})=>{
+  const permit = client.createFunction({id:"issue-permit",triggers:{event:"morning/requested"},concurrency:{limit:1,key:"event.data.id"},cancelOn:[{event:"morning/canceled",match:"data.id"}],onFailure:async({event,step})=>{const id=event.data.event?.data?.id;if(id)await step.run("mark-offline",()=>db.state(id,"offline"));}},async ({event,step,group})=>{
     const {id,style}=event.data;
     if(!styles.includes(style) || !db.exists(id))throw new NonRetriableError("Unknown request or style");
     if(await step.run("intake",()=>db.stateValue(id)==="canceled"))return {issued:false};
@@ -36,10 +39,12 @@ export const createWorkflows = (db) => {
     });
     const score=passes(result);
     const issued=await step.run("issue-once",()=>db.issue(id,result,score,variant));
+    if(issued) await step.sendEvent("spool-print",{id:id+":print",name:"morning/print.requested",data:{id,priority:style==="ceremony"?180:0}});
     if(issued) await step.sendEvent("audits",["clock","sun","manners"].map(desk=>({id:id+":"+desk,name:"morning/audit.requested",data:{id,desk}})));
     if(process.env.INNGEST_DEV !== "1" && process.env.INNGEST_SIGNING_KEY && issued) await inngestScore({name:"instant-and-short",value:score,experiment:experimentRef});
     return {issued,variant,score};
   });
   async function inngestScore(input){return client.score.experiment(input);}
-  return [preview,inspection,audits,permit];
+  return [preview,inspection,printQueue,audits,permit];
 };
+
