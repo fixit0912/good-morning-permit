@@ -24,8 +24,9 @@ const db={
   issue:(id,greeting,score,variant)=>sql.prepare("UPDATE permits SET state='issued',greeting=?,score=?,variant=? WHERE id=? AND state='cooling'").run(greeting,Number(score),variant,id).changes>0 || find.get(id)?.state==="issued"
 };
 const app=express();app.disable("x-powered-by");
+// Signed workflow callbacks carry execution metadata in addition to the event.
+app.use("/api/inngest",express.json({limit:"4mb"}),serve({client,functions:createWorkflows(db)}));
 app.use(express.json({limit:"2kb"}));
-app.use("/api/inngest",serve({client,functions:createWorkflows(db)}));
 app.use((req,res,next)=>{
   res.set({"X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer",
     "Content-Security-Policy":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"});
@@ -75,5 +76,6 @@ app.post("/api/permit/:id/action",async(req,res)=>{
   }
   return res.status(409).json({error:"Action unavailable"});
 });
-app.use((error,req,res,next)=>{if(res.headersSent)return next(error);res.status(error.status===400?400:500).json({error:"Request could not be processed"});});
+app.use((error,req,res,next)=>{if(res.headersSent)return next(error);const status=error.status===400||error.status===413?error.status:500;res.status(status).json({error:"Request could not be processed"});});
 app.listen(Number(process.env.PORT||3000),process.env.HOST || (dev?"127.0.0.1":"0.0.0.0"),()=>console.log("Good Morning Permit ready"));
+
